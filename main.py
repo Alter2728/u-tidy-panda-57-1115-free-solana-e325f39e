@@ -210,7 +210,12 @@ def on_batch(state, batch):
     if (INSURANCE_FROM <= k <= 68 and fills_count < INSURANCE_TARGET_FILLS
             and not orders):
         if insurance_symbol is None:
-            insurance_symbol = "SOL" if "SOL" in state.symbols else next(iter(state.symbols))
+            # Deepest pool first: the tiny round trips then pay the least
+            # price impact on top of the fixed fee and slippage.
+            def depth(symbol):
+                hops = state.depth_at(symbol) or [0]
+                return min(hops)
+            insurance_symbol = max(state.symbols, key=depth)
         held = state.positions.get(insurance_symbol)
         if insurance_qty > 0 and held and held.qty >= insurance_qty:
             orders.append({"side": "sell", "symbol": insurance_symbol,
